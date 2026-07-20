@@ -37,43 +37,53 @@ export const navigate = (path) => {
 };
 
 const checkAuthAndRedirect = async () => {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) {
-    navigate('/login');
-    return;
-  }
-  
-  // Get user role
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', session.user.id)
-    .single();
+  try {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error || !session) {
+      navigate('/login');
+      return;
+    }
+    
+    // Get user role
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', session.user.id)
+      .single();
 
-  if (profile) {
-    navigate(`/${profile.role}`);
-  } else {
+    if (profile && profile.role) {
+      navigate(`/${profile.role}`);
+    } else {
+      navigate('/login');
+    }
+  } catch (err) {
+    console.error('Auth check error:', err);
     navigate('/login');
   }
 };
 
 const protectRoute = async (allowedRoles, renderFn) => {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) {
+  try {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error || !session) {
+      navigate('/login');
+      return;
+    }
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', session.user.id)
+      .single();
+
+    if (profile && allowedRoles.includes(profile.role)) {
+      renderFn();
+    } else {
+      navigate('/login');
+    }
+  } catch (err) {
+    console.error('Route error:', err);
     navigate('/login');
-    return;
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', session.user.id)
-    .single();
-
-  if (profile && allowedRoles.includes(profile.role)) {
-    renderFn();
-  } else {
-    navigate('/'); // Redirect to default based on their actual role
   }
 };
 
